@@ -1,7 +1,6 @@
 name: flutter_application_1
-description: A new Flutter project for Performance and CI.
+description: Unit Testing Project PR 9.1
 publish_to: "none"
-
 version: 1.0.0+1
 
 environment:
@@ -10,13 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # Додаємо provider для роботи магазину та оптимізації
-  provider: ^6.1.1
+  shared_preferences: ^2.5.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # Стандартні правила аналізу коду
   flutter_lints: ^3.0.0
 
 flutter:
