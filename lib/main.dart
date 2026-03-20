@@ -1,337 +1,170 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'models/journal_models.dart';
+import 'utils/database_helper.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const MaterialApp(
+    home: TimelineScreen(),
+    debugShowCheckedModeBanner: false,
+  ));
 }
 
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
-
+class TimelineScreen extends StatefulWidget {
+  const TimelineScreen({super.key});
   @override
-  State<MyApp> createState() => _MyAppState();
+  State<TimelineScreen> createState() => _TimelineScreenState();
 }
 
-class _MyAppState extends State<MyApp> {
-  ThemeMode _themeMode = ThemeMode.system;
-  double _currentFontSize = 16.0;
-
-  void _updateTheme(String theme) {
-    setState(() {
-      if (theme == 'light')
-        _themeMode = ThemeMode.light;
-      else if (theme == 'dark')
-        _themeMode = ThemeMode.dark;
-      else
-        _themeMode = ThemeMode.system;
-    });
-  }
-
-  void _updateFontSize(double size) {
-    setState(() {
-      _currentFontSize = size;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Preferences Manager',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorSchemeSeed: Colors.blue,
-        // Застосування шрифту до всієї теми
-        textTheme: TextTheme(
-          bodyMedium: TextStyle(fontSize: _currentFontSize),
-          bodyLarge: TextStyle(fontSize: _currentFontSize + 2),
-          titleMedium: TextStyle(fontSize: _currentFontSize + 4),
-        ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: Colors.blue,
-        textTheme: TextTheme(
-          bodyMedium: TextStyle(fontSize: _currentFontSize),
-          bodyLarge: TextStyle(fontSize: _currentFontSize + 2),
-          titleMedium: TextStyle(fontSize: _currentFontSize + 4),
-        ),
-      ),
-      themeMode: _themeMode,
-      home: SettingsScreen(
-        onThemeChanged: _updateTheme,
-        onFontSizeChanged: _updateFontSize,
-      ),
-    );
-  }
-}
-
-class SettingsScreen extends StatefulWidget {
-  final Function(String) onThemeChanged;
-  final Function(double) onFontSizeChanged;
-
-  const SettingsScreen({
-    super.key,
-    required this.onThemeChanged,
-    required this.onFontSizeChanged,
-  });
-
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  String _name = '';
-  int _age = 18;
-  String _theme = 'system';
-  double _fontSize = 16.0;
-  bool _compactMode = false;
-  bool _push = true;
-  bool _emailNotify = false;
-  bool _sounds = true;
-  List<String> _categories = ['Tech', 'Books'];
-
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _categoryController = TextEditingController();
+class _TimelineScreenState extends State<TimelineScreen> {
+  late Future<List<JournalEntry>> _entries;
+  final _search = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _loadSettings();
+    _refresh();
   }
 
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
+  void _refresh() {
     setState(() {
-      _name = prefs.getString('name') ?? '';
-      _age = prefs.getInt('age') ?? 18;
-      _theme = prefs.getString('theme') ?? 'system';
-      _fontSize = prefs.getDouble('fontSize') ?? 16.0;
-      _compactMode = prefs.getBool('compactMode') ?? false;
-      _push = prefs.getBool('push') ?? true;
-      _emailNotify = prefs.getBool('emailNotify') ?? false;
-      _sounds = prefs.getBool('sounds') ?? true;
-      _categories = prefs.getStringList('categories') ?? ['Tech', 'Books'];
-
-      _nameController.text = _name;
-      widget.onThemeChanged(_theme);
-      widget.onFontSizeChanged(_fontSize);
+      _entries = DatabaseHelper.instance.getEntries(query: _search.text);
     });
-  }
-
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('name', _name);
-    await prefs.setInt('age', _age);
-    await prefs.setString('theme', _theme);
-    await prefs.setDouble('fontSize', _fontSize);
-    await prefs.setBool('compactMode', _compactMode);
-    await prefs.setBool('push', _push);
-    await prefs.setBool('emailNotify', _emailNotify);
-    await prefs.setBool('sounds', _sounds);
-    await prefs.setStringList('categories', _categories);
-
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('Збережено!'), duration: Duration(milliseconds: 500)),
-    );
-  }
-
-  void _exportSettings() {
-    Map<String, dynamic> settings = {
-      'profile': {'name': _name, 'age': _age},
-      'ui': {'theme': _theme, 'fontSize': _fontSize, 'compact': _compactMode},
-      'notifications': {
-        'push': _push,
-        'email': _emailNotify,
-        'sounds': _sounds
-      },
-      'categories': _categories,
-    };
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Експорт JSON'),
-        content:
-            SingleChildScrollView(child: SelectableText(jsonEncode(settings))),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('ОК'))
-        ],
-      ),
-    );
-  }
-
-  void _reset() {
-    setState(() {
-      _name = '';
-      _age = 18;
-      _theme = 'system';
-      _fontSize = 16.0;
-      _compactMode = false;
-      _push = true;
-      _emailNotify = false;
-      _sounds = true;
-      _categories = ['Tech', 'Books'];
-      _nameController.clear();
-      widget.onThemeChanged(_theme);
-      widget.onFontSizeChanged(_fontSize);
-    });
-    _save();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('User Preferences'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: const Text('Мій Щоденник (Web Optimized)'),
+        backgroundColor: Colors.blue.shade100,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(60),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextField(
+              controller: _search,
+              decoration: const InputDecoration(
+                hintText: 'Пошук...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              onChanged: (_) => _refresh(),
+            ),
+          ),
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _sectionTitle("Профіль"),
-          TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(
-                labelText: "Ім'я користувача", border: OutlineInputBorder()),
-            onChanged: (v) {
-              _name = v;
-              _save();
+      body: FutureBuilder<List<JournalEntry>>(
+        future: _entries,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting)
+            return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData || snap.data!.isEmpty)
+            return const Center(child: Text('Записів ще немає ✍️'));
+
+          return ListView.builder(
+            itemCount: snap.data!.length,
+            itemBuilder: (context, i) {
+              final e = snap.data![i];
+              return Card(
+                margin: const EdgeInsets.all(8),
+                child: ListTile(
+                  leading: Text(e.mood, style: const TextStyle(fontSize: 30)),
+                  title: Text(e.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(e.content),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                    onPressed: () async {
+                      await DatabaseHelper.instance.deleteEntry(e.id);
+                      _refresh();
+                    },
+                  ),
+                ),
+              );
             },
-          ),
-          const SizedBox(height: 16),
-          Text('Вік: $_age'),
-          Slider(
-            value: _age.toDouble(),
-            min: 1,
-            max: 100,
-            onChanged: (v) => setState(() => _age = v.toInt()),
-            onChangeEnd: (v) => _save(),
-          ),
-          _sectionTitle("Вигляд (UI)"),
-          const Text('Тема:'),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                  value: 'light',
-                  label: Text('Light'),
-                  icon: Icon(Icons.light_mode)),
-              ButtonSegment(
-                  value: 'dark',
-                  label: Text('Dark'),
-                  icon: Icon(Icons.dark_mode)),
-              ButtonSegment(
-                  value: 'system',
-                  label: Text('System'),
-                  icon: Icon(Icons.brightness_auto)),
-            ],
-            selected: {_theme},
-            onSelectionChanged: (Set<String> s) {
-              setState(() => _theme = s.first);
-              widget.onThemeChanged(s.first);
-              _save();
-            },
-          ),
-          const SizedBox(height: 16),
-          Text('Розмір шрифту: ${_fontSize.toInt()}'),
-          Slider(
-            value: _fontSize,
-            min: 12,
-            max: 24,
-            divisions: 12,
-            onChanged: (v) {
-              setState(() => _fontSize = v);
-              widget.onFontSizeChanged(v); // Динамічне оновлення
-            },
-            onChangeEnd: (v) => _save(),
-          ),
-          SwitchListTile(
-            title: const Text('Компактний режим'),
-            value: _compactMode,
-            onChanged: (v) {
-              setState(() => _compactMode = v);
-              _save();
-            },
-          ),
-          _sectionTitle("Сповіщення"),
-          SwitchListTile(
-              title: const Text('Push'),
-              value: _push,
-              onChanged: (v) {
-                setState(() => _push = v);
-                _save();
-              }),
-          SwitchListTile(
-              title: const Text('Email'),
-              value: _emailNotify,
-              onChanged: (v) {
-                setState(() => _emailNotify = v);
-                _save();
-              }),
-          SwitchListTile(
-              title: const Text('Звуки'),
-              value: _sounds,
-              onChanged: (v) {
-                setState(() => _sounds = v);
-                _save();
-              }),
-          _sectionTitle("Категорії"),
-          Wrap(
-            spacing: 8,
-            children: _categories
-                .map((c) => InputChip(
-                      label: Text(c),
-                      onDeleted: () {
-                        setState(() => _categories.remove(c));
-                        _save();
-                      },
-                    ))
-                .toList(),
-          ),
-          TextField(
-            controller: _categoryController,
-            decoration: const InputDecoration(labelText: 'Додати категорію'),
-            onSubmitted: (v) {
-              if (v.isNotEmpty) {
-                setState(() => _categories.add(v));
-                _categoryController.clear();
-                _save();
-              }
-            },
-          ),
-          const SizedBox(height: 40),
-          ElevatedButton.icon(
-              onPressed: _exportSettings,
-              icon: const Icon(Icons.code),
-              label: const Text('Експорт JSON')),
-          TextButton(
-              onPressed: _reset,
-              child: const Text('Скинути все',
-                  style: TextStyle(color: Colors.red))),
-        ],
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showAddDialog(context),
+        child: const Icon(Icons.add),
       ),
     );
   }
 
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue)),
-          const Divider(),
-        ],
+  void _showAddDialog(BuildContext context) {
+    final t = TextEditingController();
+    final c = TextEditingController();
+    String selectedMood = '😊';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              left: 16,
+              right: 16,
+              top: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: t,
+                  decoration: const InputDecoration(labelText: 'Заголовок')),
+              TextField(
+                  controller: c,
+                  decoration: const InputDecoration(labelText: 'Опис'),
+                  maxLines: 3),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: ['😊', '😢', '🔥', '😴']
+                    .map((m) => IconButton(
+                          onPressed: () =>
+                              setModalState(() => selectedMood = m),
+                          icon: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                                // Використовуємо .withValues замість застарілого .withOpacity
+                                color: selectedMood == m
+                                    ? Colors.blue.withValues(alpha: 0.2)
+                                    : null,
+                                shape: BoxShape.circle),
+                            child:
+                                Text(m, style: const TextStyle(fontSize: 25)),
+                          ),
+                        ))
+                    .toList(),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50)),
+                onPressed: () async {
+                  if (t.text.isNotEmpty) {
+                    await DatabaseHelper.instance.insertEntry(JournalEntry(
+                      id: DateTime.now().millisecondsSinceEpoch,
+                      title: t.text,
+                      content: c.text,
+                      mood: selectedMood,
+                      createdAt: DateTime.now(),
+                    ));
+                    if (mounted) {
+                      Navigator.pop(ctx);
+                      _refresh();
+                    }
+                  }
+                },
+                child: const Text('Зберегти'),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
       ),
     );
   }
