@@ -1,43 +1,23 @@
-name: Flutter CI
+name: flutter_application_1
+description: A new Flutter project for Performance and CI.
+publish_to: "none"
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+version: 1.0.0+1
 
-jobs:
-  quality:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-      - run: flutter pub get
-      - run: dart format --set-exit-if-changed .
-      - run: flutter analyze
+environment:
+  sdk: ">=3.1.0 <4.0.0"
 
-  test:
-    needs: quality
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: subosito/flutter-action@v2
-      - run: flutter pub get
-      - run: flutter test --coverage
-      - name: Upload coverage artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: lcov-report
-          path: coverage/lcov.info
+dependencies:
+  flutter:
+    sdk: flutter
+  # Додаємо provider для роботи магазину та оптимізації
+  provider: ^6.1.1
 
-  build:
-    needs: test
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: subosito/flutter-action@v2
-      - run: flutter pub get
-      - run: flutter build apk --debug
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # Стандартні правила аналізу коду
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
