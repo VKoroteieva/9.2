@@ -1,85 +1,76 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'services/cart_service.dart';
+import 'models/product.dart';
 
-void main() => runApp(ChangeNotifierProvider(
-      create: (_) => NoteProvider(),
-      child: const MaterialApp(home: NoteListScreen()),
-    ));
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => CartProvider(),
+      child: const MyApp(),
+    ),
+  );
+}
 
-class NoteProvider extends ChangeNotifier {
-  final List<String> _notes = [];
-  List<String> get notes => _notes;
-  void addNote(String title) {
-    _notes.add(title);
+// Використовуємо ChangeNotifier для продуктивності
+class CartProvider extends ChangeNotifier {
+  final CartService _service = CartService();
+  CartService get service => _service;
+
+  void add(Product p) {
+    _service.addToCart(p);
     notifyListeners();
   }
 }
 
-class NoteListScreen extends StatelessWidget {
-  const NoteListScreen({super.key});
+class MyApp extends StatelessWidget {
+  const MyApp({super.key}); // Використання const
 
   @override
   Widget build(BuildContext context) {
-    final notes = context.watch<NoteProvider>().notes;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notes')),
-      body: notes.isEmpty
-          ? const Center(
-              child: Text('Empty State')) // Вимога: Empty State [cite: 197]
-          : ListView.builder(
-              itemCount: notes.length,
-              itemBuilder: (context, i) => ListTile(
-                title: Text(notes[i]), // Вимога: ListTile [cite: 199]
-              ),
-            ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const NoteFormScreen()),
-        ),
-        child: const Icon(Icons.add), // Вимога: FAB button [cite: 200]
-      ),
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: ProductListScreen(),
     );
   }
 }
 
-class NoteFormScreen extends StatefulWidget {
-  const NoteFormScreen({super.key});
-  @override
-  State<NoteFormScreen> createState() => _NoteFormScreenState();
-}
-
-class _NoteFormScreenState extends State<NoteFormScreen> {
-  final _controller = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+class ProductListScreen extends StatelessWidget {
+  const ProductListScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final products = [
+      Product(id: '1', name: 'Product A', price: 100),
+      Product(id: '2', name: 'Product B', price: 200),
+    ];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('New Note')),
-      body: Form(
-        key: _formKey,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(children: [
-            TextFormField(
-              key: const Key('title_field'), // Важливо для Finders [cite: 171]
-              controller: _controller,
-              decoration: const InputDecoration(labelText: 'Title'),
-              validator: (v) =>
-                  v!.isEmpty ? 'Error: Empty' : null, // Валідація [cite: 192]
-            ),
-            ElevatedButton(
+      appBar: AppBar(title: const Text('Performance Shop')),
+      body: ListView.builder(
+        itemCount: products.length,
+        itemBuilder: (context, index) {
+          final product = products[index];
+          return ListTile(
+            title: Text(product.name),
+            trailing: IconButton(
+              icon: const Icon(Icons.add_shopping_cart),
               onPressed: () {
-                if (_formKey.currentState!.validate()) {
-                  context.read<NoteProvider>().addNote(_controller.text);
-                  Navigator.pop(context);
-                }
+                // Оптимізація: listen: false, щоб не перемальовувати весь список
+                Provider.of<CartProvider>(context, listen: false).add(product);
               },
-              child: const Text('Save'),
             ),
-          ]),
+          );
+        },
+      ),
+      // Використання Consumer для точкового оновлення тільки суми
+      floatingActionButton: Consumer<CartProvider>(
+        builder: (context, cart, child) => FloatingActionButton.extended(
+          onPressed: () {},
+          label: Text('Total: ${cart.service.totalPrice}'),
+          icon: child, // Ця частина (іконка) не буде перемальовуватись
         ),
+        child: const Icon(Icons.shopping_cart),
       ),
     );
   }
